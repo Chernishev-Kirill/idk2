@@ -1,6 +1,6 @@
 --[[
     ====================================================================
-    g00dkidd v2 — Современный сине-чёрный интерфейс для Roblox
+    g00dkidd v2.1 — Современный сине-чёрный интерфейс для Roblox
     ====================================================================
     КАК УСТАНОВИТЬ (для новичка):
     1. Открой Roblox Studio и панель Explorer (вкладка View -> Explorer).
@@ -44,8 +44,8 @@ end
 -- 2. НАСТРОЙКИ ЦВЕТОВ И ПАРАМЕТРОВ
 -- =====================================================================
 local CONFIG = {
-    Title = "g00dkidd v2",
-    Subtitle = "Good day for create hell. yeah?",
+    Title = "g00dkidd v2.1",
+    Subtitle = "let's play a hell. You Satana!",
     ToggleKey = Enum.KeyCode.RightShift,
     InitialTransparency = 0.10, -- Прозрачность окна 10% изначально
     Draggable = true,
@@ -699,7 +699,7 @@ local function AddToggle(page, title, description, defaultState, callback)
     titleLbl.Parent = card
 
     local descLbl = Instance.new("TextLabel")
-descLbl.Size = UDim2.new(1, -138, 0, 16)
+    descLbl.Size = UDim2.new(1, -138, 0, 16)
     descLbl.Position = UDim2.new(0, 14, 0, 28)
     descLbl.BackgroundTransparency = 1
     descLbl.Font = Enum.Font.Gotham
@@ -965,11 +965,13 @@ local defaultGlobalShadows = Lighting.GlobalShadows
 local flyEnabled = false
 local noclipEnabled = false
 local espEnabled = false
+local touchFlingEnabled = false
 local savedCFrame = nil
 
 local function StopFly() end
 local function DisableNoclip() end
 local function ClearESP() end
+local function StopTouchFling() end
 
 local currentWalkSpeed = 16
 local currentJumpPower = 50
@@ -977,6 +979,9 @@ local sprintEnabled = false
 local infJumpEnabled = false
 local antiAfkEnabled = false
 local flySpeed = 60
+local flingPower = 180
+local flingSession = 0
+local isFlingingTarget = false
 local flyBodyVel = nil
 local flyBodyGyro = nil
 local originalCollide = {}
@@ -1039,6 +1044,150 @@ DisableNoclip = function()
         end
     end
     table.clear(originalCollide)
+end
+
+StopTouchFling = function()
+    touchFlingEnabled = false
+    flingSession += 1
+    local humanoid = GetHumanoid()
+    if humanoid then
+        humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+        humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+    end
+end
+
+local function StartTouchFling()
+    if noclipEnabled then
+        DisableNoclip()
+        Notify("Fling", "Noclip отключён, чтобы работали столкновения")
+    end
+
+    flingSession += 1
+    local mySession = flingSession
+    touchFlingEnabled = true
+
+    local humanoid = GetHumanoid()
+    if humanoid then
+        humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+        humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+    end
+
+    -- Классический метод Walk/Touch Fling без улёта самого игрока:
+    -- даём импульс на шаге физики и возвращаем нормальную скорость перед рендером
+    task.spawn(function()
+        local movel = 0.1
+        while touchFlingEnabled and flingSession == mySession and ScreenGui and ScreenGui.Parent do
+            RunService.Heartbeat:Wait()
+            if not touchFlingEnabled or flingSession ~= mySession then break end
+            local root = GetRootPart()
+            local hum = GetHumanoid()
+            if root and hum and hum.Health > 0 then
+                local vel = root.AssemblyLinearVelocity
+                local boost = flingPower * 80
+                root.AssemblyLinearVelocity = vel * boost + Vector3.new(0, boost, 0)
+                RunService.RenderStepped:Wait()
+                if root and root.Parent and touchFlingEnabled and flingSession == mySession then
+                    root.AssemblyLinearVelocity = vel
+                end
+                RunService.Stepped:Wait()
+                if root and root.Parent and touchFlingEnabled and flingSession == mySession then
+                    root.AssemblyLinearVelocity = vel + Vector3.new(0, movel, 0)
+                    movel = -movel
+                end
+            end
+        end
+    end)
+end
+
+local function FindNearestFlingTarget()
+    local myRoot = GetRootPart()
+    if not myRoot then return nil, nil end
+    local bestRoot = nil
+    local bestName = nil
+    local bestDist = math.huge
+
+    -- Сначала ищем среди живых игроков на сервере
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character then
+            local tRoot = plr.Character:FindFirstChild("HumanoidRootPart")
+            local tHum = plr.Character:FindFirstChildOfClass("Humanoid")
+            if tRoot and tHum and tHum.Health > 0 then
+                local d = (tRoot.Position - myRoot.Position).Magnitude
+                if d < bestDist then
+                    bestDist = d
+                    bestRoot = tRoot
+                    bestName = plr.DisplayName or plr.Name
+                end
+            end
+        end
+    end
+
+    -- Если других игроков нет (например, соло-тест в Studio), ищем ближайшего NPC/Dummy
+    if not bestRoot then
+        for _, model in ipairs(workspace:GetDescendants()) do
+            if model:IsA("Model") and model ~= LocalPlayer.Character then
+                local tHum = model:FindFirstChildOfClass("Humanoid")
+                local tRoot = model:FindFirstChild("HumanoidRootPart")
+                if tHum and tRoot and tHum.Health > 0 then
+                    local d = (tRoot.Position - myRoot.Position).Magnitude
+                    if d < bestDist then
+                        bestDist = d
+                        bestRoot = tRoot
+                        bestName = model.Name
+                    end
+                end
+            end
+        end
+    end
+
+    return bestRoot, bestName
+end
+
+local function FlingNearestTarget()
+    if isFlingingTarget then
+        Notify("Fling", "Подождите окончания текущего рывка")
+        return
+    end
+
+    local myRoot = GetRootPart()
+    local myHum = GetHumanoid()
+    if not myRoot or not myHum or myHum.Health <= 0 then return end
+
+    local targetRoot, targetName = FindNearestFlingTarget()
+    if not targetRoot then
+        Notify("Fling", "Рядом не найдено игроков или NPC")
+        return
+    end
+
+    isFlingingTarget = true
+    local originCFrame = myRoot.CFrame
+    local prevAutoRotate = myHum.AutoRotate
+    myHum.AutoRotate = false
+    Notify("Fling", "Отбрасываем: " .. tostring(targetName), 1.8)
+
+    task.spawn(function()
+        local startTime = os.clock()
+        local spinForce = flingPower * 65
+        while os.clock() - startTime < 0.65 and myRoot and myRoot.Parent and targetRoot and targetRoot.Parent and ScreenGui.Parent do
+            local angle = (os.clock() - startTime) * 45
+            myRoot.CFrame = targetRoot.CFrame * CFrame.new(math.sin(angle) * 0.45, 0, math.cos(angle) * 0.45)
+            myRoot.AssemblyAngularVelocity = Vector3.new(spinForce, spinForce, spinForce)
+            myRoot.AssemblyLinearVelocity = Vector3.new(0, spinForce * 0.35, 0)
+            RunService.Heartbeat:Wait()
+        end
+
+        if myRoot and myRoot.Parent then
+            myRoot.AssemblyLinearVelocity = Vector3.zero
+            myRoot.AssemblyAngularVelocity = Vector3.zero
+            myRoot.CFrame = originCFrame
+        end
+        if myHum and myHum.Parent then
+            myHum.AutoRotate = prevAutoRotate
+            myHum.PlatformStand = false
+            myHum:ChangeState(Enum.HumanoidStateType.GettingUp)
+        end
+        isFlingingTarget = false
+    end)
 end
 
 Track(RunService.RenderStepped:Connect(function()
@@ -1165,6 +1314,26 @@ end)
 
 AddSlider(PlayerTab, "Гравитация мира (Gravity)", 20, 196, math.floor(defaultGravity), function(value)
     workspace.Gravity = value
+end)
+
+AddSection(PlayerTab, "Fling (Отбрасывание)")
+
+AddToggle(PlayerTab, "Touch Fling (Флинг касанием)", "Отбрасывает цели при касании, без улёта игрока", false, function(enabled)
+    if enabled then
+        StartTouchFling()
+        Notify("Touch Fling", "Активен! Подойдите к цели для отброса")
+    else
+        StopTouchFling()
+        Notify("Touch Fling", "Отключён")
+    end
+end)
+
+AddSlider(PlayerTab, "Сила Fling (Power)", 50, 500, 180, function(value)
+    flingPower = value
+end)
+
+AddButton(PlayerTab, "Fling ближайшего игрока / NPC", "Рывок к ближайшей цели и возврат на место", function()
+    FlingNearestTarget()
 end)
 
 local function AddHighlightToChar(player, character)
@@ -1344,6 +1513,7 @@ AddButton(SettingsTab, "Удалить интерфейс", "Отключает 
     StopFly()
     DisableNoclip()
     ClearESP()
+    StopTouchFling()
     workspace.Gravity = defaultGravity
     for _, conn in ipairs(Connections) do
         if conn and conn.Connected then
