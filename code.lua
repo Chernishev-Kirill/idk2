@@ -1,43 +1,39 @@
 --[[
     ====================================================================
-    OBSIDIAN MENU — Современный сине-чёрный интерфейс для Roblox
+    g00dkidd v2 — Современный сине-чёрный интерфейс для Roblox
     ====================================================================
     КАК УСТАНОВИТЬ (для новичка):
     1. Открой Roblox Studio и панель Explorer (вкладка View -> Explorer).
     2. Найди папку: StarterPlayer -> StarterPlayerScripts.
-       (Именно туда вставляют LocalScript для игрока, чтобы он работал всегда).
     3. Нажми "+" рядом со StarterPlayerScripts и выбери LocalScript.
     4. Удали стандартный текст print("Hello world!") и вставь весь этот код.
     5. Нажми Play (клавиша F5) — меню появится автоматически!
 
-    Управление:
+    Управление и HotKey:
     - Клавиша RightShift открывает и скрывает окно.
-    - Окно можно перетаскивать мышкой за верхнюю шапку.
+    - У каждой функции справа есть кнопка [Key] — нажми на неё и задай
+      свою горячую клавишу! (Backspace или Esc — очистить клавишу).
     ====================================================================
 ]]
 
 -- =====================================================================
 -- 1. ПОДКЛЮЧАЕМ СЕРВИСЫ ROBLOX
--- Сервисы — это встроенные инструменты Roblox. Мы получаем их через GetService.
 -- =====================================================================
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService") -- Плавные анимации
 local UserInputService = game:GetService("UserInputService") -- Клавиатура и мышь
 local Lighting = game:GetService("Lighting") -- Освещение и туман
-local RunService = game:GetService("RunService") -- Покадровые циклы (Fly, Noclip)
+local RunService = game:GetService("RunService") -- Покадровые циклы
 local StarterGui = game:GetService("StarterGui") -- Скрытие чата и списка игроков
 
--- Получаем нашего локального игрока и его экранный контейнер PlayerGui
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
--- Удаляем старую копию меню, если скрипт перезапустился
 local OLD_GUI = PlayerGui:FindFirstChild("BlueVoidUniversalUI")
 if OLD_GUI then
     OLD_GUI:Destroy()
 end
 
--- Таблица для аккуратного отключения всех событий при удалении меню
 local Connections = {}
 local function Track(connection)
     table.insert(Connections, connection)
@@ -46,28 +42,27 @@ end
 
 -- =====================================================================
 -- 2. НАСТРОЙКИ ЦВЕТОВ И ПАРАМЕТРОВ
--- Здесь легко поменять цвета, заголовок и клавишу открытия меню.
 -- =====================================================================
 local CONFIG = {
-    Title = "OBSIDIAN MENU",
-    Subtitle = "Универсальный интерфейс игрока",
+    Title = "g00dkidd v2",
+    Subtitle = "Good day for create hell. yeah?",
     ToggleKey = Enum.KeyCode.RightShift,
+    InitialTransparency = 0.10, -- Прозрачность окна 10% изначально
     Draggable = true,
     ShowCornerButton = true,
 
-    -- Сине-чёрная цветовая палитра (формат RGB от 0 до 255)
     Colors = {
-        Background      = Color3.fromRGB(10, 14, 24),   -- Глубокий чёрно-синий фон
-        BackgroundDark  = Color3.fromRGB(7, 10, 17),    -- Тёмная нижняя часть градиента
-        Card            = Color3.fromRGB(17, 24, 40),   -- Фон карточек и кнопок
-        CardHover       = Color3.fromRGB(24, 34, 56),   -- Подсветка при наведении
-        Border          = Color3.fromRGB(38, 54, 88),   -- Тонкая рамка
-        Accent          = Color3.fromRGB(37, 99, 235), -- Основной синий акцент
-        AccentBright    = Color3.fromRGB(96, 165, 250), -- Яркий синий для текста и подсветки
-        TextPrimary     = Color3.fromRGB(241, 245, 249),-- Почти белый текст
-        TextSecondary   = Color3.fromRGB(148, 163, 184),-- Приглушённый серо-голубой текст
-        ToggleOff       = Color3.fromRGB(36, 46, 70),   -- Выключенный переключатель
-        Danger          = Color3.fromRGB(220, 38, 38),  -- Красный для закрытия
+        Background      = Color3.fromRGB(10, 14, 24),
+        Card            = Color3.fromRGB(17, 24, 40),
+        CardHover       = Color3.fromRGB(24, 35, 58),
+        Border          = Color3.fromRGB(38, 54, 88),
+        Accent          = Color3.fromRGB(29, 78, 216),
+        AccentBright    = Color3.fromRGB(59, 130, 246),
+        TextPrimary     = Color3.fromRGB(241, 245, 249),
+        TextSecondary   = Color3.fromRGB(148, 163, 184),
+        ToggleOff       = Color3.fromRGB(36, 46, 70),
+        KeyChip         = Color3.fromRGB(12, 18, 32),
+        Danger          = Color3.fromRGB(220, 38, 38),
     },
 }
 
@@ -77,8 +72,8 @@ local CONFIG = {
 local function PlayTween(instance, duration, properties, style, direction)
     if not instance or not instance.Parent then return nil end
     local tweenInfo = TweenInfo.new(
-        duration or 0.2,
-        style or Enum.EasingStyle.Quint,
+        duration or 0.22,
+        style or Enum.EasingStyle.Exponential,
         direction or Enum.EasingDirection.Out
     )
     local tween = TweenService:Create(instance, tweenInfo, properties)
@@ -97,10 +92,21 @@ local function AddStroke(parent, color, thickness, transparency)
     local stroke = Instance.new("UIStroke")
     stroke.Color = color or CONFIG.Colors.Border
     stroke.Thickness = thickness or 1
-    stroke.Transparency = transparency or 0.2
+    stroke.Transparency = transparency or 0.25
     stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     stroke.Parent = parent
     return stroke
+end
+
+-- Красивый короткий отклик масштаба при нажатии на кнопку
+local function PulseScale(uiScale, peakScale)
+    if not uiScale or not uiScale.Parent then return end
+    PlayTween(uiScale, 0.08, { Scale = peakScale or 0.97 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    task.delay(0.08, function()
+        if uiScale and uiScale.Parent then
+            PlayTween(uiScale, 0.18, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        end
+    end)
 end
 
 -- =====================================================================
@@ -108,24 +114,26 @@ end
 -- =====================================================================
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "BlueVoidUniversalUI"
-ScreenGui.ResetOnSpawn = false -- ВАЖНО: меню НЕ пропадёт после смерти персонажа
+ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = PlayerGui
 
--- Главное окно (по центру экрана). TopBar и Sidebar прозрачные, чтобы углы окна не обрезались
+local currentWindowTransparency = CONFIG.InitialTransparency
+local restPosition = UDim2.new(0.5, -310, 0.5, -210)
+
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
-MainFrame.Size = UDim2.new(0, 600, 0, 410)
-MainFrame.Position = UDim2.new(0.5, -300, 0.5, -205)
+MainFrame.Size = UDim2.new(0, 620, 0, 420)
+MainFrame.Position = UDim2.new(0.5, -310, 0.5, -190)
 MainFrame.BackgroundColor3 = CONFIG.Colors.Background
+MainFrame.BackgroundTransparency = currentWindowTransparency -- 10% прозрачности с самого старта
 MainFrame.BorderSizePixel = 0
 MainFrame.ClipsDescendants = true
 MainFrame.Parent = ScreenGui
 AddCorner(MainFrame, 14)
-local MainStroke = AddStroke(MainFrame, CONFIG.Colors.Accent, 1.3, 0.35)
+local MainStroke = AddStroke(MainFrame, CONFIG.Colors.Accent, 1.3, 0.3)
 
--- Плавный градиент фона от глубокого тёмно-синего к чёрному
 local BgGradient = Instance.new("UIGradient")
 BgGradient.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
@@ -134,12 +142,10 @@ BgGradient.Color = ColorSequence.new({
 BgGradient.Rotation = 135
 BgGradient.Parent = MainFrame
 
--- UIScale нужен для красивой плавной анимации открытия/закрытия
 local MainScale = Instance.new("UIScale")
-MainScale.Scale = 0.92
+MainScale.Scale = 0.9
 MainScale.Parent = MainFrame
 
--- Верхняя шапка окна (прозрачная, за неё перетаскиваем меню)
 local TopBar = Instance.new("Frame")
 TopBar.Name = "TopBar"
 TopBar.Size = UDim2.new(1, 0, 0, 56)
@@ -147,7 +153,6 @@ TopBar.BackgroundTransparency = 1
 TopBar.BorderSizePixel = 0
 TopBar.Parent = MainFrame
 
--- Горизонтальная линия под шапкой (прикреплена к MainFrame, не к Sidebar)
 local TopDivider = Instance.new("Frame")
 TopDivider.Name = "TopDivider"
 TopDivider.Size = UDim2.new(1, 0, 0, 1)
@@ -157,7 +162,6 @@ TopDivider.BackgroundTransparency = 0.25
 TopDivider.BorderSizePixel = 0
 TopDivider.Parent = MainFrame
 
--- Небольшой синий значок-акцент слева в шапке
 local BrandAccent = Instance.new("Frame")
 BrandAccent.Size = UDim2.new(0, 4, 0, 28)
 BrandAccent.Position = UDim2.new(0, 16, 0.5, -14)
@@ -201,16 +205,21 @@ CloseButton.TextSize = 18
 CloseButton.AutoButtonColor = false
 CloseButton.Parent = TopBar
 AddCorner(CloseButton, 8)
-AddStroke(CloseButton, CONFIG.Colors.Border, 1, 0.35)
+local closeStroke = AddStroke(CloseButton, CONFIG.Colors.Border, 1, 0.35)
+local closeScale = Instance.new("UIScale")
+closeScale.Parent = CloseButton
 
 CloseButton.MouseEnter:Connect(function()
-    PlayTween(CloseButton, 0.15, { BackgroundColor3 = CONFIG.Colors.Danger, TextColor3 = Color3.new(1, 1, 1) })
+    PlayTween(CloseButton, 0.16, { BackgroundColor3 = CONFIG.Colors.Danger, TextColor3 = Color3.new(1, 1, 1) })
+    PlayTween(closeStroke, 0.16, { Color = CONFIG.Colors.Danger, Transparency = 0.1 })
+    PlayTween(closeScale, 0.16, { Scale = 1.06 }, Enum.EasingStyle.Back)
 end)
 CloseButton.MouseLeave:Connect(function()
-    PlayTween(CloseButton, 0.15, { BackgroundColor3 = CONFIG.Colors.Card, TextColor3 = CONFIG.Colors.TextSecondary })
+    PlayTween(CloseButton, 0.16, { BackgroundColor3 = CONFIG.Colors.Card, TextColor3 = CONFIG.Colors.TextSecondary })
+    PlayTween(closeStroke, 0.16, { Color = CONFIG.Colors.Border, Transparency = 0.35 })
+    PlayTween(closeScale, 0.16, { Scale = 1 })
 end)
 
--- Левая боковая панель вкладок (используем ScrollingFrame, чтобы кнопки точно вмещались)
 local Sidebar = Instance.new("ScrollingFrame")
 Sidebar.Name = "Sidebar"
 Sidebar.Size = UDim2.new(0, 156, 1, -57)
@@ -223,7 +232,6 @@ Sidebar.AutomaticCanvasSize = Enum.AutomaticSize.Y
 Sidebar.CanvasSize = UDim2.new(0, 0, 0, 0)
 Sidebar.Parent = MainFrame
 
--- ВАЖНО: разделитель крепится к MainFrame (а не к Sidebar), чтобы UIListLayout не сдвигал вкладки!
 local SidebarDivider = Instance.new("Frame")
 SidebarDivider.Name = "SidebarDivider"
 SidebarDivider.Size = UDim2.new(0, 1, 1, -57)
@@ -245,21 +253,21 @@ SidebarPadding.PaddingLeft = UDim.new(0, 10)
 SidebarPadding.PaddingRight = UDim.new(0, 10)
 SidebarPadding.Parent = Sidebar
 
--- Область справа, где отображаются страницы выбранной вкладки
 local ContentContainer = Instance.new("Frame")
 ContentContainer.Name = "ContentContainer"
 ContentContainer.Size = UDim2.new(1, -157, 1, -57)
 ContentContainer.Position = UDim2.new(0, 157, 0, 57)
 ContentContainer.BackgroundTransparency = 1
+ContentContainer.ClipsDescendants = true
 ContentContainer.Parent = MainFrame
 
 -- =====================================================================
--- 5. СИСТЕМА УВЕДОМЛЕНИЙ (ВСПЛЫВАЮЩИЕ ПОДСКАЗКИ СПРАВА СНИЗУ)
+-- 5. СИСТЕМА УВЕДОМЛЕНИЙ С ПЛАВНЫМ ВЫЕЗДОМ И ТАЙМЕРОМ
 -- =====================================================================
 local NotifyHolder = Instance.new("Frame")
 NotifyHolder.Name = "NotifyHolder"
-NotifyHolder.Size = UDim2.new(0, 285, 1, -24)
-NotifyHolder.Position = UDim2.new(1, -301, 0, 12)
+NotifyHolder.Size = UDim2.new(0, 295, 1, -24)
+NotifyHolder.Position = UDim2.new(1, -311, 0, 12)
 NotifyHolder.BackgroundTransparency = 1
 NotifyHolder.Parent = ScreenGui
 
@@ -270,37 +278,47 @@ NotifyLayout.Parent = NotifyHolder
 
 local function Notify(title, message, duration)
     if not ScreenGui or not ScreenGui.Parent then return end
+    local lifeTime = duration or 2.8
+
+    local wrapper = Instance.new("Frame")
+    wrapper.Size = UDim2.new(1, 0, 0, 62)
+    wrapper.BackgroundTransparency = 1
+    wrapper.ClipsDescendants = true
+    wrapper.Parent = NotifyHolder
+
     local toast = Instance.new("Frame")
-    toast.Size = UDim2.new(1, 0, 0, 58)
+    toast.Size = UDim2.new(1, 0, 1, 0)
+    toast.Position = UDim2.new(1, 20, 0, 0)
     toast.BackgroundColor3 = CONFIG.Colors.Background
-    toast.BackgroundTransparency = 1
+    toast.BackgroundTransparency = 0.08
     toast.ClipsDescendants = true
-    toast.Parent = NotifyHolder
+    toast.Parent = wrapper
     AddCorner(toast, 10)
-    local toastStroke = AddStroke(toast, CONFIG.Colors.Accent, 1, 1)
+    local toastStroke = AddStroke(toast, CONFIG.Colors.Accent, 1, 0.25)
 
     local bar = Instance.new("Frame")
-    bar.Size = UDim2.new(0, 3, 1, -16)
-bar.Position = UDim2.new(0, 8, 0, 8)
-bar.BackgroundColor3 = CONFIG.Colors.AccentBright
-bar.BorderSizePixel = 0
-bar.Parent = toast
-AddCorner(bar, 4)
+    bar.Size = UDim2.new(0, 3, 1, -18)
+    bar.Position = UDim2.new(0, 8, 0, 8)
+    bar.BackgroundColor3 = CONFIG.Colors.AccentBright
+    bar.BorderSizePixel = 0
+    bar.Parent = toast
+    AddCorner(bar, 4)
 
     local titleLbl = Instance.new("TextLabel")
     titleLbl.Size = UDim2.new(1, -28, 0, 18)
     titleLbl.Position = UDim2.new(0, 20, 0, 10)
-titleLbl.BackgroundTransparency = 1
+    titleLbl.BackgroundTransparency = 1
     titleLbl.Font = Enum.Font.GothamBold
     titleLbl.Text = title
     titleLbl.TextColor3 = CONFIG.Colors.TextPrimary
     titleLbl.TextSize = 13
     titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+    titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
     titleLbl.Parent = toast
 
     local msgLbl = Instance.new("TextLabel")
     msgLbl.Size = UDim2.new(1, -28, 0, 16)
-    msgLbl.Position = UDim2.new(0, 20, 0, 30)
+    msgLbl.Position = UDim2.new(0, 20, 0, 29)
     msgLbl.BackgroundTransparency = 1
     msgLbl.Font = Enum.Font.Gotham
     msgLbl.Text = message
@@ -310,23 +328,52 @@ titleLbl.BackgroundTransparency = 1
     msgLbl.TextTruncate = Enum.TextTruncate.AtEnd
     msgLbl.Parent = toast
 
-    PlayTween(toast, 0.25, { BackgroundTransparency = 0.05 })
-    PlayTween(toastStroke, 0.25, { Transparency = 0.25 })
+    -- Полоска-таймер внизу уведомления
+    local progressBg = Instance.new("Frame")
+    progressBg.Size = UDim2.new(1, 0, 0, 2)
+    progressBg.Position = UDim2.new(0, 0, 1, -2)
+    progressBg.BackgroundColor3 = CONFIG.Colors.Accent
+    progressBg.BorderSizePixel = 0
+    progressBg.Parent = toast
 
-    task.delay(duration or 2.8, function()
+    PlayTween(toast, 0.3, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+    PlayTween(progressBg, lifeTime, { Size = UDim2.new(0, 0, 0, 2) }, Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+
+    task.delay(lifeTime, function()
         if toast and toast.Parent then
-            PlayTween(toast, 0.25, { BackgroundTransparency = 1 })
-            PlayTween(toastStroke, 0.25, { Transparency = 1 })
-            task.wait(0.26)
-            if toast and toast.Parent then
-                toast:Destroy()
+            PlayTween(toast, 0.24, { Position = UDim2.new(1, 24, 0, 0), BackgroundTransparency = 1 })
+            PlayTween(toastStroke, 0.24, { Transparency = 1 })
+            task.wait(0.25)
+            if wrapper and wrapper.Parent then
+                wrapper:Destroy()
             end
         end
     end)
 end
 
 -- =====================================================================
--- 6. ПЕРЕТАСКИВАНИЕ ОКНА МЫШКОЙ И ПЛАВНОЕ ОТКРЫТИЕ/ЗАКРЫТИЕ
+-- 6. СИСТЕМА ГОРЯЧИХ КЛАВИШ (HOTKEY) ДЛЯ КАЖДОЙ ФУНКЦИИ
+-- =====================================================================
+local BoundHotkeys = {} -- Список всех привязанных горячих клавиш
+local waitingForHotkey = nil -- Какая кнопка сейчас ждёт нажатия клавиши
+
+local function FormatKeyName(keyCode)
+    if not keyCode then return "—" end
+    local name = keyCode.Name
+    local shortMap = {
+        LeftShift = "LShift",
+        RightShift = "RShift",
+        LeftControl = "LCtrl",
+        RightControl = "RCtrl",
+        LeftAlt = "LAlt",
+        RightAlt = "RAlt",
+        BackSpace = "Back",
+    }
+    return shortMap[name] or name
+end
+
+-- =====================================================================
+-- 7. ПЕРЕТАСКИВАНИЕ ОКНА И ПЛАВНЫЕ АНИМАЦИИ ОТКРЫТИЯ / ЗАКРЫТИЯ
 -- =====================================================================
 local isMenuOpen = true
 
@@ -334,9 +381,19 @@ local function SetMenuOpen(state)
     isMenuOpen = state
     if isMenuOpen then
         MainFrame.Visible = true
-        PlayTween(MainScale, 0.24, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        MainFrame.Position = UDim2.new(restPosition.X.Scale, restPosition.X.Offset, restPosition.Y.Scale, restPosition.Y.Offset + 14)
+        MainFrame.BackgroundTransparency = 1
+        PlayTween(MainScale, 0.32, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        PlayTween(MainFrame, 0.28, { Position = restPosition, BackgroundTransparency = currentWindowTransparency }, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+        PlayTween(MainStroke, 0.25, { Transparency = 0.3 })
     else
-        local tween = PlayTween(MainScale, 0.18, { Scale = 0.9 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+        restPosition = MainFrame.Position
+        PlayTween(MainStroke, 0.18, { Transparency = 1 })
+        PlayTween(MainFrame, 0.2, {
+            Position = UDim2.new(restPosition.X.Scale, restPosition.X.Offset, restPosition.Y.Scale, restPosition.Y.Offset + 14),
+            BackgroundTransparency = 1,
+        }, Enum.EasingStyle.Exponential, Enum.EasingDirection.In)
+        local tween = PlayTween(MainScale, 0.2, { Scale = 0.9 }, Enum.EasingStyle.Exponential, Enum.EasingDirection.In)
         if tween then
             tween.Completed:Once(function()
                 if not isMenuOpen and MainFrame and MainFrame.Parent then
@@ -351,22 +408,43 @@ CloseButton.MouseButton1Click:Connect(function()
     SetMenuOpen(false)
 end)
 
--- Плавное открытие при запуске игры
-PlayTween(MainScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+-- Плавный выезд и раскрытие окна при первом запуске
+PlayTween(MainScale, 0.36, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+PlayTween(MainFrame, 0.32, { Position = restPosition }, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
 
+-- Единый обработчик клавиатуры: открытие меню + назначение и запуск HotKey
 Track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
+    if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+    if input.KeyCode == Enum.KeyCode.Unknown then return end
+
+    -- Если пользователь нажал на кнопку [Key] и выбирает новую клавишу:
+    if waitingForHotkey then
+        local resolver = waitingForHotkey
+        waitingForHotkey = nil
+        resolver(input.KeyCode)
+        return
+    end
+
+    if gameProcessed then return end -- Не срабатываем, если игрок печатает в чат
+
     if input.KeyCode == CONFIG.ToggleKey then
         SetMenuOpen(not isMenuOpen)
+        return
+    end
+
+    for _, binding in ipairs(BoundHotkeys) do
+        if binding.Key and binding.Key == input.KeyCode then
+            binding.Trigger()
+        end
     end
 end))
 
--- Кнопка в левом нижнем углу экрана (удобно и для ПК, и для телефона)
 local ToggleChip = Instance.new("TextButton")
 ToggleChip.Name = "CornerToggleButton"
 ToggleChip.Size = UDim2.new(0, 128, 0, 34)
 ToggleChip.Position = UDim2.new(0, 18, 1, -52)
 ToggleChip.BackgroundColor3 = CONFIG.Colors.Background
+ToggleChip.BackgroundTransparency = 0.1
 ToggleChip.Font = Enum.Font.GothamSemibold
 ToggleChip.Text = "Меню (" .. CONFIG.ToggleKey.Name .. ")"
 ToggleChip.TextColor3 = CONFIG.Colors.TextPrimary
@@ -375,18 +453,22 @@ ToggleChip.AutoButtonColor = false
 ToggleChip.Parent = ScreenGui
 AddCorner(ToggleChip, 10)
 AddStroke(ToggleChip, CONFIG.Colors.Accent, 1, 0.3)
+local chipScale = Instance.new("UIScale")
+chipScale.Parent = ToggleChip
 
 ToggleChip.MouseEnter:Connect(function()
-    PlayTween(ToggleChip, 0.15, { BackgroundColor3 = CONFIG.Colors.Accent })
+    PlayTween(ToggleChip, 0.16, { BackgroundColor3 = CONFIG.Colors.Accent })
+    PlayTween(chipScale, 0.16, { Scale = 1.04 }, Enum.EasingStyle.Back)
 end)
 ToggleChip.MouseLeave:Connect(function()
-    PlayTween(ToggleChip, 0.15, { BackgroundColor3 = CONFIG.Colors.Background })
+    PlayTween(ToggleChip, 0.16, { BackgroundColor3 = CONFIG.Colors.Background })
+    PlayTween(chipScale, 0.16, { Scale = 1 })
 end)
 ToggleChip.MouseButton1Click:Connect(function()
+    PulseScale(chipScale, 0.94)
     SetMenuOpen(not isMenuOpen)
 end)
 
--- Логика перетаскивания окна за верхнюю панель
 if CONFIG.Draggable then
     local dragging = false
     local dragStart = nil
@@ -403,12 +485,14 @@ if CONFIG.Draggable then
     Track(UserInputService.InputChanged:Connect(function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             local delta = input.Position - dragStart
-            MainFrame.Position = UDim2.new(
+            local newPos = UDim2.new(
                 startPos.X.Scale,
                 startPos.X.Offset + delta.X,
                 startPos.Y.Scale,
                 startPos.Y.Offset + delta.Y
             )
+            MainFrame.Position = newPos
+            restPosition = newPos
         end
     end))
 
@@ -420,9 +504,81 @@ if CONFIG.Draggable then
 end
 
 -- =====================================================================
--- 7. КОНСТРУКТОР ВКЛАДОК И ЭЛЕМЕНТОВ (КНОПКИ, ПЕРЕКЛЮЧАТЕЛИ, ПОЛЗУНКИ)
+-- 8. КОНСТРУКТОР ВКЛАДОК И ЭЛЕМЕНТОВ С HOTKEY И АНИМАЦИЯМИ
 -- =====================================================================
 local Tabs = {}
+
+-- Создаёт компактную кнопку выбора клавиши [ — ] справа внутри карточки
+local function AttachHotkeyButton(parentCard, rightOffset, title, triggerFn)
+    local binding = { Key = nil, Trigger = triggerFn, Label = title }
+    table.insert(BoundHotkeys, binding)
+
+    local keyBtn = Instance.new("TextButton")
+    keyBtn.Size = UDim2.new(0, 56, 0, 24)
+    keyBtn.Position = UDim2.new(1, rightOffset, 0.5, -12)
+    keyBtn.ZIndex = 4
+    keyBtn.BackgroundColor3 = CONFIG.Colors.KeyChip
+    keyBtn.Font = Enum.Font.GothamSemibold
+    keyBtn.Text = "—"
+    keyBtn.TextColor3 = CONFIG.Colors.TextSecondary
+    keyBtn.TextSize = 11
+    keyBtn.AutoButtonColor = false
+    keyBtn.Parent = parentCard
+    AddCorner(keyBtn, 6)
+    local keyStroke = AddStroke(keyBtn, CONFIG.Colors.Border, 1, 0.3)
+
+    binding.ResetUI = function()
+        binding.Key = nil
+        keyBtn.Text = "—"
+        PlayTween(keyBtn, 0.15, { BackgroundColor3 = CONFIG.Colors.KeyChip, TextColor3 = CONFIG.Colors.TextSecondary })
+        PlayTween(keyStroke, 0.15, { Color = CONFIG.Colors.Border })
+    end
+
+    keyBtn.MouseEnter:Connect(function()
+        if not waitingForHotkey then
+            PlayTween(keyStroke, 0.15, { Color = CONFIG.Colors.AccentBright })
+        end
+    end)
+    keyBtn.MouseLeave:Connect(function()
+        if not waitingForHotkey then
+            PlayTween(keyStroke, 0.15, { Color = binding.Key and CONFIG.Colors.Accent or CONFIG.Colors.Border })
+        end
+    end)
+
+    keyBtn.MouseButton1Click:Connect(function()
+        -- Если уже ждали клавишу для другой кнопки — сбрасываем прежнее ожидание
+        if waitingForHotkey then
+            waitingForHotkey(nil)
+        end
+        keyBtn.Text = "..."
+        PlayTween(keyBtn, 0.15, { BackgroundColor3 = CONFIG.Colors.Accent, TextColor3 = Color3.new(1, 1, 1) })
+        PlayTween(keyStroke, 0.15, { Color = CONFIG.Colors.AccentBright })
+
+        waitingForHotkey = function(chosenKey)
+            if not chosenKey or chosenKey == Enum.KeyCode.Backspace or chosenKey == Enum.KeyCode.Delete or chosenKey == Enum.KeyCode.Escape then
+                binding.ResetUI()
+                if chosenKey then
+                    Notify("HotKey очищен", title .. " больше не привязана к клавише", 2)
+                end
+                return
+            end
+
+            if chosenKey == CONFIG.ToggleKey then
+                binding.ResetUI()
+                Notify("Занято", "Клавиша " .. chosenKey.Name .. " уже открывает само меню", 2.4)
+                return
+            end
+
+            binding.Key = chosenKey
+            keyBtn.Text = FormatKeyName(chosenKey)
+            PlayTween(keyBtn, 0.18, { BackgroundColor3 = CONFIG.Colors.KeyChip, TextColor3 = CONFIG.Colors.AccentBright })
+            PlayTween(keyStroke, 0.18, { Color = CONFIG.Colors.Accent })
+            Notify("HotKey назначен", title .. " → клавиша " .. FormatKeyName(chosenKey), 2.2)
+        end
+    end)
+
+    return binding
+end
 
 local function CreateTab(name)
     local tabButton = Instance.new("TextButton")
@@ -430,7 +586,7 @@ local function CreateTab(name)
     tabButton.BackgroundColor3 = CONFIG.Colors.Accent
     tabButton.BackgroundTransparency = 1
     tabButton.Font = Enum.Font.GothamSemibold
-    tabButton.Text = "  " .. name
+    tabButton.Text = name
     tabButton.TextColor3 = CONFIG.Colors.TextSecondary
     tabButton.TextSize = 13
     tabButton.TextXAlignment = Enum.TextXAlignment.Left
@@ -438,8 +594,13 @@ local function CreateTab(name)
     tabButton.Parent = Sidebar
     AddCorner(tabButton, 8)
 
+    local tabPadding = Instance.new("UIPadding")
+    tabPadding.PaddingLeft = UDim.new(0, 10)
+    tabPadding.Parent = tabButton
+
     local page = Instance.new("ScrollingFrame")
     page.Size = UDim2.new(1, 0, 1, 0)
+    page.Position = UDim2.new(0, 16, 0, 0)
     page.BackgroundTransparency = 1
     page.BorderSizePixel = 0
     page.ScrollBarThickness = 4
@@ -461,23 +622,27 @@ local function CreateTab(name)
     pagePadding.PaddingRight = UDim.new(0, 14)
     pagePadding.Parent = page
 
-    local tabData = { Button = tabButton, Page = page }
+    local tabData = { Button = tabButton, Padding = tabPadding, Page = page }
     table.insert(Tabs, tabData)
 
     local function SelectTab()
         for _, item in ipairs(Tabs) do
             item.Page.Visible = false
-            PlayTween(item.Button, 0.16, {
+            PlayTween(item.Button, 0.18, {
                 BackgroundTransparency = 1,
                 TextColor3 = CONFIG.Colors.TextSecondary,
             })
+            PlayTween(item.Padding, 0.18, { PaddingLeft = UDim.new(0, 10) })
         end
+        page.Position = UDim2.new(0, 16, 0, 0)
         page.Visible = true
-        PlayTween(tabButton, 0.16, {
+        PlayTween(page, 0.24, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+        PlayTween(tabButton, 0.2, {
             BackgroundTransparency = 0,
             BackgroundColor3 = CONFIG.Colors.Accent,
             TextColor3 = Color3.new(1, 1, 1),
         })
+        PlayTween(tabPadding, 0.2, { PaddingLeft = UDim.new(0, 14) }, Enum.EasingStyle.Back)
     end
 
     tabButton.MouseButton1Click:Connect(SelectTab)
@@ -504,18 +669,26 @@ end
 local function AddToggle(page, title, description, defaultState, callback)
     local state = defaultState or false
 
-    local card = Instance.new("TextButton")
-    card.Size = UDim2.new(1, 0, 0, 52)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, 0, 0, 54)
     card.BackgroundColor3 = CONFIG.Colors.Card
-    card.Text = ""
-    card.AutoButtonColor = false
     card.Parent = page
-AddCorner(card, 10)
-    AddStroke(card, CONFIG.Colors.Border, 1, 0.35)
+    AddCorner(card, 10)
+    local cardStroke = AddStroke(card, CONFIG.Colors.Border, 1, 0.35)
+    local cardScale = Instance.new("UIScale")
+    cardScale.Parent = card
+
+    -- Невидимая кнопка на всю карточку (ZIndex = 1), чтобы кнопка HotKey (ZIndex = 4) не мешала
+    local clickZone = Instance.new("TextButton")
+    clickZone.Size = UDim2.new(1, 0, 1, 0)
+    clickZone.BackgroundTransparency = 1
+    clickZone.Text = ""
+    clickZone.ZIndex = 1
+    clickZone.Parent = card
 
     local titleLbl = Instance.new("TextLabel")
-    titleLbl.Size = UDim2.new(1, -76, 0, 18)
-    titleLbl.Position = UDim2.new(0, 14, 0, 8)
+    titleLbl.Size = UDim2.new(1, -138, 0, 18)
+    titleLbl.Position = UDim2.new(0, 14, 0, 9)
     titleLbl.BackgroundTransparency = 1
     titleLbl.Font = Enum.Font.GothamSemibold
     titleLbl.Text = title
@@ -526,8 +699,8 @@ AddCorner(card, 10)
     titleLbl.Parent = card
 
     local descLbl = Instance.new("TextLabel")
-    descLbl.Size = UDim2.new(1, -76, 0, 16)
-    descLbl.Position = UDim2.new(0, 14, 0, 27)
+descLbl.Size = UDim2.new(1, -138, 0, 16)
+    descLbl.Position = UDim2.new(0, 14, 0, 28)
     descLbl.BackgroundTransparency = 1
     descLbl.Font = Enum.Font.Gotham
     descLbl.Text = description
@@ -554,28 +727,39 @@ AddCorner(card, 10)
     AddCorner(knob, 8)
 
     local function UpdateVisual()
-        PlayTween(track, 0.18, {
+        PlayTween(track, 0.22, {
             BackgroundColor3 = state and CONFIG.Colors.Accent or CONFIG.Colors.ToggleOff,
         })
-        PlayTween(knob, 0.18, {
+        PlayTween(knob, 0.24, {
             Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+        }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        PlayTween(cardStroke, 0.2, {
+            Color = state and CONFIG.Colors.Accent or CONFIG.Colors.Border,
+            Transparency = state and 0.15 or 0.35,
         })
     end
 
-    card.MouseEnter:Connect(function()
-        PlayTween(card, 0.15, { BackgroundColor3 = CONFIG.Colors.CardHover })
-    end)
-    card.MouseLeave:Connect(function()
-        PlayTween(card, 0.15, { BackgroundColor3 = CONFIG.Colors.Card })
-    end)
-
-    card.MouseButton1Click:Connect(function()
+    local function TriggerToggle()
         state = not state
+        PulseScale(cardScale, 0.985)
         UpdateVisual()
         if callback then
             callback(state)
         end
+    end
+
+    -- Привязка HotKey прямо к этому переключателю
+    AttachHotkeyButton(card, -120, title, TriggerToggle)
+
+    clickZone.MouseEnter:Connect(function()
+        PlayTween(card, 0.16, { BackgroundColor3 = CONFIG.Colors.CardHover })
+        PlayTween(cardStroke, 0.16, { Color = CONFIG.Colors.AccentBright, Transparency = 0.2 })
     end)
+    clickZone.MouseLeave:Connect(function()
+        PlayTween(card, 0.16, { BackgroundColor3 = CONFIG.Colors.Card })
+        PlayTween(cardStroke, 0.16, { Color = state and CONFIG.Colors.Accent or CONFIG.Colors.Border, Transparency = state and 0.15 or 0.35 })
+    end)
+    clickZone.MouseButton1Click:Connect(TriggerToggle)
 end
 
 local function AddSlider(page, title, minVal, maxVal, defaultVal, callback)
@@ -587,7 +771,7 @@ local function AddSlider(page, title, minVal, maxVal, defaultVal, callback)
     card.BackgroundColor3 = CONFIG.Colors.Card
     card.Parent = page
     AddCorner(card, 10)
-    AddStroke(card, CONFIG.Colors.Border, 1, 0.35)
+    local cardStroke = AddStroke(card, CONFIG.Colors.Border, 1, 0.35)
 
     local titleLbl = Instance.new("TextLabel")
     titleLbl.Size = UDim2.new(1, -76, 0, 18)
@@ -627,7 +811,6 @@ local function AddSlider(page, title, minVal, maxVal, defaultVal, callback)
     barFill.Parent = barBg
     AddCorner(barFill, 3)
 
-    -- Круглый бегунок, чтобы ползунок был заметным даже на минимальном значении
     local sliderKnob = Instance.new("Frame")
     sliderKnob.Size = UDim2.new(0, 14, 0, 14)
     sliderKnob.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -637,8 +820,9 @@ local function AddSlider(page, title, minVal, maxVal, defaultVal, callback)
     sliderKnob.Parent = barBg
     AddCorner(sliderKnob, 7)
     AddStroke(sliderKnob, CONFIG.Colors.AccentBright, 1.5, 0)
+    local knobScale = Instance.new("UIScale")
+    knobScale.Parent = sliderKnob
 
-    -- Отдельная область нажатия вокруг полосы (не мешает прокрутке списка)
     local hitbox = Instance.new("TextButton")
     hitbox.Size = UDim2.new(1, -20, 0, 24)
     hitbox.Position = UDim2.new(0, 10, 0, 30)
@@ -655,8 +839,8 @@ local function AddSlider(page, title, minVal, maxVal, defaultVal, callback)
         local percent = math.clamp((inputPos.X - barBg.AbsolutePosition.X) / width, 0, 1)
         currentVal = math.floor(minVal + (maxVal - minVal) * percent + 0.5)
         valLbl.Text = tostring(currentVal)
-        PlayTween(barFill, 0.06, { Size = UDim2.new(percent, 0, 1, 0) })
-        PlayTween(sliderKnob, 0.06, { Position = UDim2.new(percent, 0, 0.5, 0) })
+        PlayTween(barFill, 0.08, { Size = UDim2.new(percent, 0, 1, 0) })
+        PlayTween(sliderKnob, 0.08, { Position = UDim2.new(percent, 0, 0.5, 0) })
         if callback then
             callback(currentVal)
         end
@@ -665,6 +849,8 @@ local function AddSlider(page, title, minVal, maxVal, defaultVal, callback)
     hitbox.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             draggingSlider = true
+            PlayTween(knobScale, 0.15, { Scale = 1.25 }, Enum.EasingStyle.Back)
+            PlayTween(cardStroke, 0.15, { Color = CONFIG.Colors.AccentBright, Transparency = 0.1 })
             UpdateFromInput(input.Position)
         end
     end)
@@ -676,24 +862,33 @@ local function AddSlider(page, title, minVal, maxVal, defaultVal, callback)
     end))
 
     Track(UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if draggingSlider and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
             draggingSlider = false
+            PlayTween(knobScale, 0.16, { Scale = 1 })
+            PlayTween(cardStroke, 0.16, { Color = CONFIG.Colors.Border, Transparency = 0.35 })
         end
     end))
 end
 
 local function AddButton(page, title, description, callback)
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 48)
-    btn.BackgroundColor3 = CONFIG.Colors.Card
-    btn.Text = ""
-    btn.AutoButtonColor = false
-    btn.Parent = page
-    AddCorner(btn, 10)
-    AddStroke(btn, CONFIG.Colors.Border, 1, 0.35)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, 0, 0, 50)
+    card.BackgroundColor3 = CONFIG.Colors.Card
+    card.Parent = page
+    AddCorner(card, 10)
+    local cardStroke = AddStroke(card, CONFIG.Colors.Border, 1, 0.35)
+    local cardScale = Instance.new("UIScale")
+    cardScale.Parent = card
+
+    local clickZone = Instance.new("TextButton")
+    clickZone.Size = UDim2.new(1, 0, 1, 0)
+    clickZone.BackgroundTransparency = 1
+    clickZone.Text = ""
+    clickZone.ZIndex = 1
+    clickZone.Parent = card
 
     local titleLbl = Instance.new("TextLabel")
-    titleLbl.Size = UDim2.new(1, -54, 0, 18)
+    titleLbl.Size = UDim2.new(1, -118, 0, 18)
     titleLbl.Position = UDim2.new(0, 14, 0, 7)
     titleLbl.BackgroundTransparency = 1
     titleLbl.Font = Enum.Font.GothamSemibold
@@ -702,11 +897,11 @@ local function AddButton(page, title, description, callback)
     titleLbl.TextSize = 13
     titleLbl.TextXAlignment = Enum.TextXAlignment.Left
     titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
-    titleLbl.Parent = btn
+    titleLbl.Parent = card
 
     local descLbl = Instance.new("TextLabel")
-    descLbl.Size = UDim2.new(1, -54, 0, 16)
-    descLbl.Position = UDim2.new(0, 14, 0, 25)
+    descLbl.Size = UDim2.new(1, -118, 0, 16)
+    descLbl.Position = UDim2.new(0, 14, 0, 26)
     descLbl.BackgroundTransparency = 1
     descLbl.Font = Enum.Font.Gotham
     descLbl.Text = description
@@ -714,39 +909,51 @@ local function AddButton(page, title, description, callback)
     descLbl.TextSize = 11
     descLbl.TextXAlignment = Enum.TextXAlignment.Left
     descLbl.TextTruncate = Enum.TextTruncate.AtEnd
-    descLbl.Parent = btn
+    descLbl.Parent = card
 
     local arrow = Instance.new("TextLabel")
     arrow.Size = UDim2.new(0, 24, 1, 0)
-    arrow.Position = UDim2.new(1, -34, 0, 0)
+    arrow.Position = UDim2.new(1, -32, 0, 0)
     arrow.BackgroundTransparency = 1
     arrow.Font = Enum.Font.GothamBold
     arrow.Text = "→"
     arrow.TextColor3 = CONFIG.Colors.AccentBright
     arrow.TextSize = 16
-    arrow.Parent = btn
+    arrow.Parent = card
 
-    btn.MouseEnter:Connect(function()
-        PlayTween(btn, 0.15, { BackgroundColor3 = CONFIG.Colors.CardHover })
-    end)
-    btn.MouseLeave:Connect(function()
-        PlayTween(btn, 0.15, { BackgroundColor3 = CONFIG.Colors.Card })
-    end)
-    btn.MouseButton1Click:Connect(function()
-        PlayTween(btn, 0.08, { BackgroundColor3 = CONFIG.Colors.Accent })
-        task.delay(0.1, function()
-            if btn and btn.Parent then
-                PlayTween(btn, 0.15, { BackgroundColor3 = CONFIG.Colors.CardHover })
+    local function TriggerButton()
+        PulseScale(cardScale, 0.98)
+        PlayTween(card, 0.08, { BackgroundColor3 = CONFIG.Colors.Accent })
+        PlayTween(arrow, 0.12, { Position = UDim2.new(1, -28, 0, 0) })
+        task.delay(0.12, function()
+            if card and card.Parent then
+                PlayTween(card, 0.18, { BackgroundColor3 = CONFIG.Colors.Card })
+                PlayTween(arrow, 0.18, { Position = UDim2.new(1, -32, 0, 0) })
             end
         end)
         if callback then
             callback()
         end
+    end
+
+    -- Привязка HotKey прямо к этой кнопке действия
+    AttachHotkeyButton(card, -98, title, TriggerButton)
+
+    clickZone.MouseEnter:Connect(function()
+        PlayTween(card, 0.16, { BackgroundColor3 = CONFIG.Colors.CardHover })
+        PlayTween(cardStroke, 0.16, { Color = CONFIG.Colors.AccentBright, Transparency = 0.2 })
+        PlayTween(arrow, 0.16, { Position = UDim2.new(1, -29, 0, 0) })
     end)
+    clickZone.MouseLeave:Connect(function()
+        PlayTween(card, 0.16, { BackgroundColor3 = CONFIG.Colors.Card })
+        PlayTween(cardStroke, 0.16, { Color = CONFIG.Colors.Border, Transparency = 0.35 })
+        PlayTween(arrow, 0.16, { Position = UDim2.new(1, -32, 0, 0) })
+    end)
+    clickZone.MouseButton1Click:Connect(TriggerButton)
 end
 
 -- =====================================================================
--- 8. СОСТОЯНИЯ И ЗАЩИТА ДАННЫХ МИРА (ДЛЯ ВОССТАНОВЛЕНИЯ ПРИ ВЫКЛЮЧЕНИИ)
+-- 9. СОСТОЯНИЯ МИРА И ФУНКЦИИ МЕНЮ
 -- =====================================================================
 local defaultGravity = workspace.Gravity
 local defaultClockTime = Lighting.ClockTime
@@ -764,9 +971,6 @@ local function StopFly() end
 local function DisableNoclip() end
 local function ClearESP() end
 
--- =====================================================================
--- 9. НАПОЛНЯЕМ МЕНЮ ВКЛАДКАМИ И ФУНКЦИЯМИ
--- =====================================================================
 local currentWalkSpeed = 16
 local currentJumpPower = 50
 local sprintEnabled = false
@@ -837,7 +1041,6 @@ DisableNoclip = function()
     table.clear(originalCollide)
 end
 
--- Цикл полёта (управление WASD + Пробел вверх / LeftCtrl вниз)
 Track(RunService.RenderStepped:Connect(function()
     if not flyEnabled then return end
     local root = GetRootPart()
@@ -865,7 +1068,6 @@ Track(RunService.RenderStepped:Connect(function()
     flyBodyGyro.CFrame = cam.CFrame
 end))
 
--- Цикл Noclip (проход сквозь стены)
 Track(RunService.Stepped:Connect(function()
     if not noclipEnabled then return end
     local char = LocalPlayer.Character
@@ -896,7 +1098,6 @@ Track(UserInputService.JumpRequest:Connect(function()
     end
 end))
 
--- Защита от кика за бездействие (Анти-AFK)
 Track(LocalPlayer.Idled:Connect(function()
     if antiAfkEnabled then
         pcall(function()
@@ -921,7 +1122,7 @@ AddToggle(PlayerTab, "Бесконечный прыжок", "Позволяет 
     Notify("Прыжки", enabled and "Прыжки в воздухе активны" or "Режим отключён")
 end)
 
-AddToggle(PlayerTab, "Полёт (Fly)", "Управление WASD, Space (вверх), LeftCtrl (вниз)", false, function(enabled)
+AddToggle(PlayerTab, "Полёт (Fly)", "WASD, Space (вверх), LeftCtrl (вниз)", false, function(enabled)
     if enabled then
         StartFly()
         Notify("Полёт", "Полёт включён")
@@ -931,7 +1132,7 @@ AddToggle(PlayerTab, "Полёт (Fly)", "Управление WASD, Space (вв
     end
 end)
 
-AddToggle(PlayerTab, "Проход сквозь стены (Noclip)", "Отключает столкновения персонажа со стенами", false, function(enabled)
+AddToggle(PlayerTab, "Проход сквозь стены (Noclip)", "Отключает столкновения со стенами", false, function(enabled)
     if enabled then
         noclipEnabled = true
         Notify("Noclip", "Прохождение сквозь стены включено")
@@ -1068,7 +1269,7 @@ end)
 local ActionsTab = CreateTab("Действия")
 AddSection(ActionsTab, "Точки и телепортация")
 
-AddButton(ActionsTab, "Запомнить текущую позицию", "Сохраняет координаты для быстрого возврата", function()
+AddButton(ActionsTab, "Запомнить позицию", "Сохраняет координаты для возврата", function()
     local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
     if root then
         savedCFrame = root.CFrame
@@ -1076,7 +1277,7 @@ AddButton(ActionsTab, "Запомнить текущую позицию", "Со�
     end
 end)
 
-AddButton(ActionsTab, "Вернуться к сохранённой точке", "Мгновенно переносит на запомненное место", function()
+AddButton(ActionsTab, "К сохранённой точке", "Мгновенно переносит на сохранённое место", function()
     local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
     if root and savedCFrame then
         root.CFrame = savedCFrame
@@ -1106,7 +1307,7 @@ AddButton(ActionsTab, "Сесть / Встать", "Переключает си�
     end
 end)
 
-AddButton(ActionsTab, "Перезагрузить персонажа", "Мгновенно возрождает героя", function()
+AddButton(ActionsTab, "Перезагрузить героя", "Мгновенно возрождает персонажа", function()
     local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
     if humanoid then
         humanoid.Health = 0
@@ -1115,21 +1316,31 @@ AddButton(ActionsTab, "Перезагрузить персонажа", "Мгно
 end)
 
 local SettingsTab = CreateTab("Настройки")
-AddSection(SettingsTab, "Оформление и управление")
+AddSection(SettingsTab, "Оформление и горячие клавиши")
 
-AddSlider(SettingsTab, "Прозрачность окна (%)", 0, 45, 0, function(value)
-    PlayTween(MainFrame, 0.15, { BackgroundTransparency = value / 100 })
+AddSlider(SettingsTab, "Прозрачность окна (%)", 0, 45, 10, function(value)
+    currentWindowTransparency = value / 100
+    PlayTween(MainFrame, 0.15, { BackgroundTransparency = currentWindowTransparency })
+end)
+
+AddButton(SettingsTab, "Сбросить все HotKey", "Очищает назначенные клавиши у всех функций", function()
+    for _, binding in ipairs(BoundHotkeys) do
+        if binding.ResetUI then
+            binding.ResetUI()
+        end
+    end
+    Notify("HotKey", "Все горячие клавиши очищены")
 end)
 
 AddButton(SettingsTab, "Проверить уведомление", "Показывает всплывающее окно справа", function()
-    Notify("Тест уведомления", "Всё работает! Клавиша меню: " .. CONFIG.ToggleKey.Name)
+    Notify("Тест уведомления", "Нажмите на [ — ] рядом с любой функцией, чтобы задать HotKey")
 end)
 
 AddButton(SettingsTab, "Скрыть меню", "Также можно нажать клавишу " .. CONFIG.ToggleKey.Name, function()
     SetMenuOpen(false)
 end)
 
-AddButton(SettingsTab, "Удалить интерфейс со сцены", "Отключает все функции и убирает меню", function()
+AddButton(SettingsTab, "Удалить интерфейс", "Отключает все функции и убирает меню", function()
     StopFly()
     DisableNoclip()
     ClearESP()
@@ -1140,10 +1351,10 @@ AddButton(SettingsTab, "Удалить интерфейс со сцены", "О�
         end
     end
     table.clear(Connections)
+    table.clear(BoundHotkeys)
     ScreenGui:Destroy()
 end)
 
--- Приветственное уведомление при входе игрока
-task.delay(0.4, function()
-    Notify(CONFIG.Title, "Меню загружено! Нажми " .. CONFIG.ToggleKey.Name .. ", чтобы скрыть", 3.5)
+task.delay(0.45, function()
+    Notify(CONFIG.Title, "Готово! Нажимай [ — ] справа от функций для привязки HotKey", 3.6)
 end)
